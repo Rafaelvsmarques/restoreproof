@@ -1,0 +1,2 @@
+Fictitious project configuration
+service=demo
