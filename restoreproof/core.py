@@ -50,7 +50,7 @@ def _checked_root(path: Path | str, *, existing: bool) -> Path:
     for item in (*reversed(absolute.parents), absolute):
         if item.is_symlink():
             raise BackupError(f"Symlink path component not allowed: {item}")
-        # Windows NTFS junctions/reparse points are not ordinary directories.
+        # Junctions e reparse points do NTFS não são diretórios comuns.
         if item.exists():
             attributes = getattr(item.lstat(), "st_file_attributes", 0)
             if attributes & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400):
@@ -101,7 +101,7 @@ def _consume(source: Path, destination: Path | None = None) -> tuple[int, str]:
     """Stream SHA-256 bytes, optionally copying exclusively into a new file."""
     digest = hashlib.sha256()
     size = 0
-    # O_NOFOLLOW protects the final source component where supported.
+    # Quando disponível, O_NOFOLLOW protege o componente final do caminho contra links.
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
     if not stat.S_ISREG(source.lstat().st_mode):
         raise BackupError("Not a regular file")
