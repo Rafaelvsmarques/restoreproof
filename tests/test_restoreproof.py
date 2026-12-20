@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -127,6 +128,24 @@ class RestoreProofTests(unittest.TestCase):
         (self.backup / "manifest.json").write_text('{"version":1,"version":1}', encoding="utf-8")
         with self.assertRaises(BackupError):
             verify_backup(self.backup)
+
+    def test_deep_manifest_is_reported_as_invalid_backup(self):
+        self.make_backup()
+        (self.backup / "manifest.json").write_text("[" * 10000 + "null" + "]" * 10000)
+        with self.assertRaises(BackupError):
+            verify_backup(self.backup)
+
+    @unittest.skipUnless(os.name == "posix", "Requires POSIX byte filenames")
+    def test_source_non_utf8_filename_refused_before_copy(self):
+        raw = os.fsencode(self.source) + b"/invalid-\xff.txt"
+        try:
+            with open(raw, "xb") as output:
+                output.write(b"content")
+        except OSError as exc:
+            self.skipTest(f"Filesystem requires UTF-8 filenames: {exc}")
+        with self.assertRaises(BackupError):
+            self.make_backup()
+        self.assertFalse(self.backup.exists())
 
     def test_manifest_file_parent_conflict(self):
         self.make_backup()

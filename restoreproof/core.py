@@ -28,6 +28,12 @@ def _safe_relative(value: Any) -> Path:
     """Accept only portable, canonical relative paths, independent of host OS."""
     if not isinstance(value, str) or not value or len(value) > 4096:
         raise BackupError("Invalid manifest path")
+    # Nomes de arquivos POSIX podem ter bytes sem representação em UTF-8,
+    # mas o manifesto portátil só pode guardar nomes Unicode válidos.
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise BackupError("Path is not valid UTF-8") from exc
     parts = value.split("/")
     for part in parts:
         if (
@@ -141,7 +147,7 @@ def _load_manifest(backup: Path) -> list[dict[str, Any]]:
         return result
     try:
         value = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
-    except (ValueError, UnicodeError) as error:
+    except (ValueError, UnicodeError, RecursionError) as error:
         raise BackupError("Manifest is not valid UTF-8 JSON") from error
     if not isinstance(value, dict) or type(value.get("version")) is not int or value["version"] != VERSION or value.get("algorithm") != "sha256":
         raise BackupError("Unsupported manifest version or algorithm")
